@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WochenApp</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#d8d8d8;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;overscroll-behavior:none}
+
+#hdr{position:sticky;top:0;z-index:100;background:#004f92;height:58px;display:flex;align-items:center}
+#hdr-title{flex:1;text-align:center;color:#fff;font-size:25px;font-weight:800;letter-spacing:4px;padding-left:36px}
+#heute-btn{width:36px;height:58px;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:9px;font-weight:700;letter-spacing:1.5px;writing-mode:vertical-lr;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+
+.yr-sep{background:#555;color:#fff;font-size:17px;font-weight:600;padding:5px 14px;position:sticky;top:58px;z-index:90}
+
+.wrow{display:flex;align-items:center;background:#fff;margin-bottom:1.5px;padding:6px 6px 6px 8px;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;position:relative;transition:background .1s}
+.wrow.is-cur{background:rgba(0,79,146,.07)}
+.wrow.sel-a{background:rgba(0,79,146,.18);outline:2.5px solid #004f92;outline-offset:-2px;z-index:2}
+.wrow.sel-b{background:rgba(0,79,146,.11);outline:2.5px dashed #004f92;outline-offset:-2px;z-index:2}
+.wrow.pressing{background:rgba(0,79,146,.13)}
+
+.kwbox{width:60px;min-width:60px;height:52px;border:2px solid #004f92;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;background:#fff}
+.is-cur .kwbox{background:#004f92}
+.kwlbl{font-size:8px;color:#999;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.is-cur .kwlbl{color:rgba(255,255,255,.7)}
+.kwnum{font-size:27px;font-weight:700;color:#004f92;line-height:1.1}
+.is-cur .kwnum{color:#fff}
+
+.wcnt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mlbl{font-size:12px;color:#999;font-weight:400}
+.drow{display:flex;align-items:center;justify-content:space-between}
+
+.dc{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 0;border-radius:6px;min-width:0}
+.dn{font-size:15px;font-weight:500;color:#222;line-height:1}
+.dc.wend .dn{color:#bbb}
+.dc.sun .dn{color:#004f92;font-weight:600}
+.dc.td{background:#004f92;border-radius:6px}
+.dc.td .dn{color:#fff}
+.dc.td .hdot{background:#fff}
+.dc.hday .dn{color:#004f92;font-weight:700}
+.hdot{width:4px;height:4px;border-radius:50%;background:#004f92}
+
+.chev{color:#ccc;font-size:20px;flex-shrink:0;margin-left:2px;line-height:1}
+
+/* Toast popup */
+#popup{position:fixed;bottom:0;left:0;right:0;background:#004f92;color:#fff;border-radius:18px 18px 0 0;padding:18px 20px 30px;z-index:200;box-shadow:0 -4px 24px rgba(0,0,0,.2);transform:translateY(110%);transition:transform .32s cubic-bezier(.34,1.56,.64,1)}
+#popup.show{transform:translateY(0)}
+.ptitle{font-size:11px;opacity:.7;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;text-align:center}
+.pstats{display:flex;gap:12px;justify-content:center}
+.pstat{text-align:center;background:rgba(255,255,255,.12);border-radius:12px;padding:12px 20px;flex:1}
+.pstat-n{font-size:36px;font-weight:700;line-height:1}
+.pstat-l{font-size:11px;opacity:.75;margin-top:4px}
+.phint{text-align:center;font-size:12px;opacity:.55;margin-top:14px}
+.pclose{text-align:center;font-size:13px;opacity:.7;margin-top:10px;cursor:pointer;padding:6px}
+
+#pressring{position:fixed;border-radius:50%;border:3px solid #004f92;pointer-events:none;z-index:300;opacity:0;transform:scale(0);transition:transform .6s ease,opacity .6s ease;width:60px;height:60px;margin:-30px 0 0 -30px}
+#pressring.active{opacity:.6;transform:scale(1)}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div id="hdr-title">WOCHENAPP</div>
+  <button id="heute-btn">HEUTE</button>
+</div>
+<div id="app"></div>
+
+<div id="popup">
+  <div class="ptitle">Zeitraum zwischen markierten Wochen</div>
+  <div class="pstats">
+    <div class="pstat"><div class="pstat-n" id="p-kw">–</div><div class="pstat-l">Kalenderwochen</div></div>
+    <div class="pstat"><div class="pstat-n" id="p-wd">–</div><div class="pstat-l">Arbeitstage</div></div>
+  </div>
+  <div class="phint" id="p-range"></div>
+  <div class="pclose" onclick="clearSel()">✕ Schließen</div>
+</div>
+
+<div id="pressring"></div>
+
+<script>
+const BLUE='#004f92';
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MONTHS_S=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
+// ---- EASTER ----
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
+    f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,
+    i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,
+    m=Math.floor((a+11*h+22*l)/451),
+    mo=Math.floor((h+l-7*m+114)/31),
+    da=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,da);
+}
+
+function dk(d){return d.getFullYear()+'-'+S2(d.getMonth()+1)+'-'+S2(d.getDate())}
+function S2(n){return String(n).padStart(2,'0')}
+function addD(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
+
+const hCache={};
+function getH(y){
+  if(hCache[y])return hCache[y];
+  const h={},s=(d,n)=>{h[dk(d)]=n};
+  s(new Date(y,0,1),'Neujahr');
+  s(new Date(y,0,6),'Heilige Drei Könige');
+  s(new Date(y,4,1),'Staatsfeiertag');
+  s(new Date(y,7,15),'Maria Himmelfahrt');
+  s(new Date(y,9,26),'Nationalfeiertag');
+  s(new Date(y,10,1),'Allerheiligen');
+  s(new Date(y,11,8),'Maria Empfängnis');
+  s(new Date(y,11,25),'Christtag');
+  s(new Date(y,11,26),'Stephanitag');
+  const e=easter(y);
+  s(addD(e,1),'Ostermontag');
+  s(addD(e,39),'Christi Himmelfahrt');
+  s(addD(e,50),'Pfingstmontag');
+  s(addD(e,60),'Fronleichnam');
+  return hCache[y]=h;
+}
+function isH(d){return getH(d.getFullYear())[dk(d)]||null}
+function isWD(d){const w=d.getDay();return w>=1&&w<=5&&!isH(d)}
+
+// ---- ISO WEEK ----
+function isoW(d){
+  const u=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const wd=u.getUTCDay()||7;
+  u.setUTCDate(u.getUTCDate()+4-wd);
+  const y1=new Date(Date.UTC(u.getUTCFullYear(),0,1));
+  return Math.ceil(((u-y1)/864e5+1)/7);
+}
+function isoWY(d){
+  const u=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const wd=u.getUTCDay()||7;
+  u.setUTCDate(u.getUTCDate()+4-wd);
+  return u.getUTCFullYear();
+}
+function weekMon(iy,iw){
+  const j4=new Date(iy,0,4);
+  const j4d=j4.getDay()||7;
+  const m=new Date(j4);
+  m.setDate(j4.getDate()-(j4d-1)+(iw-1)*7);
+  return m;
+}
+
+// ---- STATE ----
+const today=new Date(); today.setHours(0,0,0,0);
+const todayK=dk(today);
+const curKW=isoW(today), curKWY=isoWY(today);
+let selA=null, selB=null;
+
+// ---- BUILD ----
+function buildWeeks(){
+  const start=addD(weekMon(curKWY,curKW),-54*7);
+  return Array.from({length:120},(_,i)=>{
+    const mon=addD(start,i*7);
+    const days=Array.from({length:7},(_,d)=>addD(mon,d));
+    return{mon,iw:isoW(mon),iwy:isoWY(mon),days};
+  });
+}
+
+function mlabel(days){
+  const a=days[0],b=days[6];
+  if(a.getMonth()===b.getMonth())return MONTHS[a.getMonth()];
+  return MONTHS_S[a.getMonth()]+' – '+MONTHS_S[b.getMonth()];
+}
+
+// ---- RENDER ----
+function render(){
+  const app=document.getElementById('app');
+  const weeks=buildWeeks();
+  let curYear=null, curRowEl=null;
+  const frag=document.createDocumentFragment();
+
+  weeks.forEach(({mon,iw,iwy,days})=>{
+    if(iwy!==curYear){
+      curYear=iwy;
+      const sep=document.createElement('div');
+      sep.className='yr-sep';sep.textContent=iwy;
+      frag.appendChild(sep);
+    }
+    const isCur=iw===curKW&&iwy===curKWY;
+    const row=document.createElement('div');
+    row.className='wrow'+(isCur?' is-cur':'');
+    row.dataset.iw=iw; row.dataset.iwy=iwy;
+    if(isCur)curRowEl=row;
+
+    // KW box
+    const kb=document.createElement('div');
+    kb.className='kwbox';
+    kb.innerHTML=`<span class="kwlbl">KW</span><span class="kwnum">${iw}</span>`;
+
+    // Content
+    const cnt=document.createElement('div'); cnt.className='wcnt';
+    const ml=document.createElement('div'); ml.className='mlbl'; ml.textContent=mlabel(days);
+    const dr=document.createElement('div'); dr.className='drow';
+
+    days.forEach((d,i)=>{
+      const dc=document.createElement('div'); dc.className='dc';
+      const isWE=i>=5, isSun=i===6, isTd=dk(d)===todayK, hol=isH(d);
+      if(isSun)dc.classList.add('sun');
+      else if(isWE)dc.classList.add('wend');
+      if(isTd)dc.classList.add('td');
+      if(hol)dc.classList.add('hday');
+      const dn=document.createElement('div'); dn.className='dn'; dn.textContent=d.getDate();
+      dc.appendChild(dn);
+      if(hol){
+        const dot=document.createElement('div'); dot.className='hdot';
+        dc.appendChild(dot);
+        dc.title=hol;
+      }
+      dr.appendChild(dc);
+    });
+
+    cnt.appendChild(ml); cnt.appendChild(dr);
+    const chv=document.createElement('div'); chv.className='chev'; chv.textContent='›';
+    row.appendChild(kb); row.appendChild(cnt); row.appendChild(chv);
+
+    // Long press
+    let tmr=null, moved=false;
+    const ring=document.getElementById('pressring');
+
+    function startP(e){
+      moved=false;
+      const t=e.touches?e.touches[0]:e;
+      ring.style.left=t.clientX+'px'; ring.style.top=t.clientY+'px';
+      ring.classList.add('active');
+      row.classList.add('pressing');
+      tmr=setTimeout(()=>{
+        if(!moved){handleLP(row,iw,iwy,days[0]); navigator.vibrate&&navigator.vibrate(40);}
+      },600);
+    }
+    function endP(){clearTimeout(tmr); row.classList.remove('pressing'); ring.classList.remove('active');}
+    function moveP(){moved=true; clearTimeout(tmr); ring.classList.remove('active');}
+
+    row.addEventListener('touchstart',startP,{passive:true});
+    row.addEventListener('touchend',endP);
+    row.addEventListener('touchmove',moveP,{passive:true});
+    row.addEventListener('mousedown',startP);
+    row.addEventListener('mouseup',endP);
+    row.addEventListener('mouseleave',endP);
+    row.addEventListener('mousemove',moveP);
+
+    frag.appendChild(row);
+  });
+  app.appendChild(frag);
+
+  // Scroll: show 2 rows above current
+  if(curRowEl){
+    setTimeout(()=>{
+      const rh=curRowEl.offsetHeight+2;
+      window.scrollTo({top:Math.max(0,curRowEl.offsetTop-rh*2-58),behavior:'instant'});
+    },30);
+  }
+}
+
+// ---- LONG PRESS ----
+function handleLP(row,iw,iwy,mon){
+  if(!selA){
+    selA={iw,iwy,el:row,mon};
+    row.classList.add('sel-a');
+  } else if(selA.iw===iw&&selA.iwy===iwy){
+    clearSel();
+  } else {
+    if(selB){selB.el.classList.remove('sel-b');}
+    selB={iw,iwy,el:row,mon};
+    row.classList.add('sel-b');
+    calcRange();
+  }
+}
+
+function calcRange(){
+  if(!selA||!selB)return;
+  let a=weekMon(selA.iwy,selA.iw), b=weekMon(selB.iwy,selB.iw);
+  if(a>b){[a,b]=[b,a];}
+  const weeks=Math.round((b-a)/(7*864e5));
+  const fri=addD(b,4);
+  let wd=0; let cur=new Date(a);
+  while(cur<=fri){if(isWD(cur))wd++;cur=addD(cur,1);}
+  document.getElementById('p-kw').textContent=weeks;
+  document.getElementById('p-wd').textContent=wd;
+  document.getElementById('p-range').textContent=
+    'KW '+isoW(a)+'/'+isoWY(a)+' → KW '+isoW(b)+'/'+isoWY(b);
+  document.getElementById('popup').classList.add('show');
+}
+
+function clearSel(){
+  if(selA){selA.el.classList.remove('sel-a');selA=null;}
+  if(selB){selB.el.classList.remove('sel-b');selB=null;}
+  document.getElementById('popup').classList.remove('show');
+}
+
+document.getElementById('heute-btn').addEventListener('click',()=>{
+  const r=document.querySelector('.is-cur');
+  if(r)window.scrollTo({top:Math.max(0,r.offsetTop-(r.offsetHeight+2)*2-58),behavior:'smooth'});
+});
+
+render();
+</script>
+</body>
+</html>
