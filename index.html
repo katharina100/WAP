@@ -5,16 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#004f92">
+<meta name="supported-color-schemes" content="light">
 <title>WochenApp</title>
 <style>
 :root{
+  color-scheme:light only;   /* verhindert automatisches Abdunkeln (Android/Chrome) */
   --blau:#004f92;
   --blau-hell:#3b82c4;
   --blau-dunkel:#003a6e;
 }
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;forced-color-adjust:none}
 html{-webkit-text-size-adjust:100%}
-html,body{height:100%;background:#bcbcc2;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;overscroll-behavior:none}
+html,body{height:100%;background:#bcbcc2;color:#1c1c1e;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;
+  overscroll-behavior:none}
+@media (prefers-color-scheme:dark){
+  html,body{background:#bcbcc2;color:#1c1c1e}
+}
 body{padding-top:calc(80px + env(safe-area-inset-top))}
 body{-webkit-touch-callout:none}
 
@@ -316,10 +325,17 @@ function isH(d){return getH(d.getFullYear())[dk(d)]||null}
    Ein Import über den Dialog (localStorage) übersteuert das jeweilige
    Jahr nur auf dem eigenen Gerät. */
 const FF_BUILTIN={
-  /* Beispiel:
   2026:{
-    free:['2026-02-13','2026-05-08'],
-    worked:['2026-03-20']
+    free:[
+      '2026-06-26','2026-07-10','2026-07-31','2026-08-21','2026-09-11',
+      '2026-09-18','2026-10-02','2026-10-23','2026-11-13','2026-12-04'
+    ],
+    worked:[]   // eingearbeitete Freitage (Stern) hier eintragen
+  },
+  /* Muster für weitere Jahre:
+  2027:{
+    free:['2027-06-25'],
+    worked:['2027-03-19']
   },
   */
 };
